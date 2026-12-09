@@ -11,8 +11,9 @@ import unicodedata
 import pandas as pd
 
 # Les mois sont reconnus par leur début, sans accent ni casse (« Février » et « FEV » -> 'fev')
-MOIS_PREFIXES = [("sep", 9), ("oct", 10), ("nov", 11), ("dec", 12), ("jan", 1), ("fev", 2),
-                 ("mar", 3), ("avr", 4), ("mai", 5), ("juin", 6), ("juil", 7), ("aou", 8)]
+MOIS_PREFIXES = [("sep",9),("oct",10),("nov",11),("dec",12),("jan",1),("fev",2),
+                 ("mar",3),("avr",4),("mai",5),("juin",6),("jun",6),
+                 ("juil",7),("jul",7),("aou",8)]
 # Codes de la légende : T = traces, G = gouttes (négligeable), M = manquante
 CODES = {"T": 0.0, "G": 0.0, "M": float("nan")}
 YEAR_RE = re.compile(r"\s*(\d{4})\s*[/-]\s*(\d{4})\s*")

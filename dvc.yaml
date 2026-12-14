@@ -1,0 +1,10 @@
+stages:
+  ingest:
+    cmd: python -m src.ingest
+    deps:
+      - data/raw
+      - src/ingest.py
+      - src/parse_matrix.py
+    outs:
+      - data/processed/daily.csv
+      - data/processed/ingest_report.csv

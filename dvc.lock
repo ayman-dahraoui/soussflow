@@ -1,0 +1,27 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m src.ingest
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 7073c5747640769d2ad57251fddf64ce.dir
+      size: 1665186
+      nfiles: 221
+    - path: src/ingest.py
+      hash: md5
+      md5: 143d144814a3faa828c80e8be606e316
+      size: 2459
+    - path: src/parse_matrix.py
+      hash: md5
+      md5: 00b7b0496eb18573b9f484c33dd29102
+      size: 3208
+    outs:
+    - path: data/processed/daily.csv
+      hash: md5
+      md5: 470860b85d2fffd5aa881bbdb417e513
+      size: 603829
+    - path: data/processed/ingest_report.csv
+      hash: md5
+      md5: 91b4e914f98aba5a8784ce7ae4805bbf
+      size: 22195

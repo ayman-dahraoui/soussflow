@@ -1,0 +1,21 @@
+data:
+  start: "1976-09-01"
+  end: "2024-08-31"
+
+target:
+  column: debit_ait_melloul
+  quantile: 0.95
+  horizon_days: 1
+
+features:
+  rain_columns: [pluie_tachfine]
+  rain_windows: [3, 7, 14, 30]
+  flow_lags: [1, 2, 3]
+
+validation:
+  folds:
+    - {train_end: "1994-08-31", test_start: "1994-09-01", test_end: "2000-08-31"}
+    - {train_end: "2000-08-31", test_start: "2000-09-01", test_end: "2006-08-31"}
+    - {train_end: "2006-08-31", test_start: "2006-09-01", test_end: "2012-08-31"}
+    - {train_end: "2012-08-31", test_start: "2012-09-01", test_end: "2018-08-31"}
+  final_test: {start: "2018-09-01", end: "2024-08-31"}

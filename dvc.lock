@@ -25,3 +25,40 @@ stages:
       hash: md5
       md5: 91b4e914f98aba5a8784ce7ae4805bbf
       size: 22195
+  features:
+    cmd: python -m src.features
+    deps:
+    - path: data/processed/daily.csv
+      hash: md5
+      md5: 470860b85d2fffd5aa881bbdb417e513
+      size: 603829
+    - path: src/features.py
+      hash: md5
+      md5: 9cd05b1ec0db49fff4d2b3b797942138
+      size: 2087
+    params:
+      params.yaml:
+        data:
+          start: '1976-09-01'
+          end: '2024-08-31'
+        features:
+          rain_columns:
+          - pluie_tachfine
+          rain_windows:
+          - 3
+          - 7
+          - 14
+          - 30
+          flow_lags:
+          - 1
+          - 2
+          - 3
+        target:
+          column: debit_ait_melloul
+          quantile: 0.95
+          horizon_days: 1
+    outs:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: f796f35ebc65cb297b2d71066f4a9c5c
+      size: 1929874

@@ -28,3 +28,6 @@ train:
 
 decision:
   threshold: 0.1
+
+automl:
+  time_budget: 30

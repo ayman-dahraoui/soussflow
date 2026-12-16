@@ -17,7 +17,7 @@ def evaluate_fold(df, fold, p):
     model = HistGradientBoostingClassifier(**p["train"])
     model.fit(train[cols], y_train)
     proba = model.predict_proba(test[cols])[:, 1]
-    pred = (proba >= 0.5).astype(int)
+    pred = (proba >= p["decision"]["threshold"]).astype(int)
 
     # premiers jours de crue : le debit du jour est encore sous le seuil, mais demain le depasse
     debut = ((test["debit_j0"] <= seuil) & (y_test == 1)).values

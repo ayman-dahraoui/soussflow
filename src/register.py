@@ -9,7 +9,7 @@ from sklearn.metrics import average_precision_score, precision_score, recall_sco
 from src.folds import TARGET, load_features, load_params, to_label
 
 NOM_MODELE = "soussflow-crue-j1"
-SEUIL_DECISION = 0.5
+SEUIL_DECISION = load_params()["decision"]["threshold"]
 TYPES_SKOPS = ["sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor"]
 
 

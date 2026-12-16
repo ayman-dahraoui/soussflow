@@ -23,5 +23,8 @@ train:
   learning_rate: 0.05
   max_iter: 200
   max_depth: 4
-  class_weight: balanced
+  class_weight: null
   random_state: 42
+
+decision:
+  threshold: 0.1

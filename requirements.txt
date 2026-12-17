@@ -133,10 +133,12 @@ scikit-learn==1.9.1
 scipy==1.18.1
 scmrepo==3.6.2
 semver==3.2.0
+shap==0.54.1
 shortuuid==1.0.13
 shtab==1.14.0
 six==1.17.0
 skops==0.16.0
+slicer==0.0.8
 smmap==5.0.3
 SQLAlchemy==2.1.10
 sqlparse==0.6.1

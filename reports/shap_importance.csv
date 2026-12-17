@@ -1,0 +1,14 @@
+,mean_abs_shap
+debit_j0,0.2802
+debit_delta1,0.0361
+debit_max7,0.0346
+debit_lag3,0.0278
+pluie_tachfine_j0,0.0242
+pluie_tachfine_cumul3,0.0218
+pluie_tachfine_cumul30,0.0125
+debit_lag2,0.0124
+debit_lag1,0.0081
+saison_sin,0.0079
+saison_cos,0.0076
+pluie_tachfine_cumul7,0.0069
+pluie_tachfine_cumul14,0.0043

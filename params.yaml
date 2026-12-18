@@ -19,3 +19,15 @@ validation:
     - {train_end: "2006-08-31", test_start: "2006-09-01", test_end: "2012-08-31"}
     - {train_end: "2012-08-31", test_start: "2012-09-01", test_end: "2018-08-31"}
   final_test: {start: "2018-09-01", end: "2024-08-31"}
+train:
+  learning_rate: 0.05
+  max_iter: 200
+  max_depth: 4
+  class_weight: null
+  random_state: 42
+
+decision:
+  threshold: 0.1
+
+automl:
+  time_budget: 30

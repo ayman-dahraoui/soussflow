@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soussflow-api
+  labels:
+    app: soussflow-api
+spec:
+  # Deux copies de l'API : si l'une tombe, l'autre continue de repondre
+  replicas: 2
+  selector:
+    matchLabels:
+      app: soussflow-api
+  template:
+    metadata:
+      labels:
+        app: soussflow-api
+    spec:
+      containers:
+        - name: api
+          image: soussflow-api:1.0
+          # L'image est construite en local : ne pas essayer de la telecharger
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          # Pret = /health repond, donc le modele est charge : on envoie alors du trafic
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # Vivant = /health repond encore : sinon Kubernetes redemarre le conteneur
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi

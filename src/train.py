@@ -1,3 +1,4 @@
+import json
 import sys
 
 import mlflow
@@ -64,6 +65,14 @@ def main():
             "mean_rappel_debut": res["rappel_debut"].mean(),
         })
         print("PR-AUC moyenne : modele", round(moy_modele, 3), "| baseline", round(moy_base, 3))
+
+        metrics = {
+            "mean_pr_auc": round(float(moy_modele), 3),
+            "mean_pr_auc_baseline": round(float(moy_base), 3),
+            "mean_rappel_debut": round(float(res["rappel_debut"].mean()), 3),
+        }
+        with open("reports/metrics_train.json", "w") as f:
+            json.dump(metrics, f, indent=2)
 
         ok = moy_modele > moy_base
         mlflow.set_tag("quality_gate", "ok" if ok else "echec")

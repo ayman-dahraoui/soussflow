@@ -1,0 +1,5 @@
+{
+  "mean_pr_auc": 0.774,
+  "mean_pr_auc_baseline": 0.702,
+  "mean_rappel_debut": 0.464
+}

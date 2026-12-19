@@ -19,3 +19,31 @@ stages:
       - features
     outs:
       - data/processed/features.csv
+  baseline:
+    cmd: python -m src.baseline
+    deps:
+      - data/processed/features.csv
+      - src/baseline.py
+      - src/folds.py
+    params:
+      - data
+      - target
+      - validation
+    metrics:
+      - reports/metrics_baseline.json:
+          cache: false
+  train:
+    cmd: python -m src.train
+    deps:
+      - data/processed/features.csv
+      - src/train.py
+      - src/folds.py
+    params:
+      - data
+      - target
+      - validation
+      - train
+      - decision
+    metrics:
+      - reports/metrics_train.json:
+          cache: false

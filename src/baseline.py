@@ -1,3 +1,5 @@
+import json
+
 import pandas as pd
 from sklearn.metrics import average_precision_score, precision_score, recall_score
 
@@ -26,6 +28,10 @@ def main():
     res = pd.DataFrame(lignes)
     print(res.to_string(index=False))
     print("PR-AUC moyenne :", round(res["pr_auc"].mean(), 3))
+
+    metrics = {"mean_pr_auc": round(float(res["pr_auc"].mean()), 3)}
+    with open("reports/metrics_baseline.json", "w") as f:
+        json.dump(metrics, f, indent=2)
 
 
 if __name__ == "__main__":

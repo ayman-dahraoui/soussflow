@@ -62,3 +62,103 @@ stages:
       hash: md5
       md5: f796f35ebc65cb297b2d71066f4a9c5c
       size: 1929874
+  baseline:
+    cmd: python -m src.baseline
+    deps:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: f796f35ebc65cb297b2d71066f4a9c5c
+      size: 1929874
+    - path: src/baseline.py
+      hash: md5
+      md5: 8d50c582d50f623179598e15bc230c1c
+      size: 1481
+    - path: src/folds.py
+      hash: md5
+      md5: 1ab7b530995c4841fecdb61bd9dd6370
+      size: 960
+    params:
+      params.yaml:
+        data:
+          start: '1976-09-01'
+          end: '2024-08-31'
+        target:
+          column: debit_ait_melloul
+          quantile: 0.95
+          horizon_days: 1
+        validation:
+          folds:
+          - train_end: '1994-08-31'
+            test_start: '1994-09-01'
+            test_end: '2000-08-31'
+          - train_end: '2000-08-31'
+            test_start: '2000-09-01'
+            test_end: '2006-08-31'
+          - train_end: '2006-08-31'
+            test_start: '2006-09-01'
+            test_end: '2012-08-31'
+          - train_end: '2012-08-31'
+            test_start: '2012-09-01'
+            test_end: '2018-08-31'
+          final_test:
+            start: '2018-09-01'
+            end: '2024-08-31'
+    outs:
+    - path: reports/metrics_baseline.json
+      hash: md5
+      md5: 98f6a613cbd2ec8d076953fbd6d999bc
+      size: 28
+  train:
+    cmd: python -m src.train
+    deps:
+    - path: data/processed/features.csv
+      hash: md5
+      md5: f796f35ebc65cb297b2d71066f4a9c5c
+      size: 1929874
+    - path: src/folds.py
+      hash: md5
+      md5: 1ab7b530995c4841fecdb61bd9dd6370
+      size: 960
+    - path: src/train.py
+      hash: md5
+      md5: 0f81027a19034a375a80be83d8f9c654
+      size: 3370
+    params:
+      params.yaml:
+        data:
+          start: '1976-09-01'
+          end: '2024-08-31'
+        decision:
+          threshold: 0.1
+        target:
+          column: debit_ait_melloul
+          quantile: 0.95
+          horizon_days: 1
+        train:
+          learning_rate: 0.05
+          max_iter: 200
+          max_depth: 4
+          class_weight:
+          random_state: 42
+        validation:
+          folds:
+          - train_end: '1994-08-31'
+            test_start: '1994-09-01'
+            test_end: '2000-08-31'
+          - train_end: '2000-08-31'
+            test_start: '2000-09-01'
+            test_end: '2006-08-31'
+          - train_end: '2006-08-31'
+            test_start: '2006-09-01'
+            test_end: '2012-08-31'
+          - train_end: '2012-08-31'
+            test_start: '2012-09-01'
+            test_end: '2018-08-31'
+          final_test:
+            start: '2018-09-01'
+            end: '2024-08-31'
+    outs:
+    - path: reports/metrics_train.json
+      hash: md5
+      md5: 8105e36d691bd7a1214811ba1b2fe65d
+      size: 93

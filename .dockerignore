@@ -1,0 +1,6 @@
+*
+!requirements-api.txt
+!params.yaml
+!src/api.py
+!src/features.py
+!models/current

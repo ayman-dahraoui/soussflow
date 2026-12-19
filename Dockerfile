@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir -r requirements-api.txt
 COPY params.yaml .
 COPY src/features.py src/api.py ./src/
 COPY models/current ./models/current
+COPY app/demo ./app/demo
 
 # 3) Ne pas tourner en administrateur dans le conteneur
 RUN useradd --create-home appuser

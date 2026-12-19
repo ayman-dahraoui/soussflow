@@ -6,7 +6,12 @@ from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
+import os
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from skops.io import load as skops_load
 
@@ -19,6 +24,15 @@ P = load_params()
 MIN_JOURS = max(P["features"]["rain_windows"])  # 30 : la fenetre la plus longue
 
 app = FastAPI(title="SoussFlow - prevision de crue J+1 a Ait Melloul")
+
+# Page de demonstration (servie seulement si le dossier existe)
+DEMO_DIR = Path(os.environ.get("DEMO_DIR", "app/demo"))
+if DEMO_DIR.is_dir():
+    app.mount("/demo", StaticFiles(directory=DEMO_DIR, html=True), name="demo")
+
+    @app.get("/", include_in_schema=False)
+    def accueil():
+        return RedirectResponse("/demo/")
 
 
 class Jour(BaseModel):

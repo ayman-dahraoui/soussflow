@@ -1,5 +1,7 @@
 # SoussFlow : prévision de crue à J+1 à Aït Melloul (Souss-Massa)
 
+[![CI](https://github.com/ayman-dahraoui/soussflow/actions/workflows/ci.yml/badge.svg)](https://github.com/ayman-dahraoui/soussflow/actions/workflows/ci.yml)
+
 Projet MLOps du module « Déploiement d'applications intelligentes » (EMSI, 5IADATA).
 Question posée : à partir de la pluie et du débit des jours précédents, le débit à la station d'Aït Melloul dépassera-t-il **demain** un seuil de crue ?
 
@@ -29,14 +31,32 @@ Sur le test final, le modèle égale la baseline sans la dépasser : il n'a donc
 2. **Variables** : pluie cumulée (3, 7, 14, 30 jours), débit du jour, retards, variation, saison. Un test automatique vérifie qu'aucune variable ne regarde le futur.
 3. **Baseline** : règle de persistance (le score à battre).
 4. **Entraînement** : `HistGradientBoostingClassifier`, suivi dans MLflow, avec un quality gate contre la baseline.
-5. **Registre** : modèle final versionné dans le Model Registry MLflow.
+5. **Registre** : modèle final versionné dans le Model Registry MLflow. Cette étape reste volontaire (hors du pipeline DVC) : promouvoir un modèle est une décision, pas un automatisme.
 6. **Explicabilité** : valeurs SHAP et [Model Card](docs/model_card.md).
 7. **API** : FastAPI, qui recalcule les variables avec le même code qu'à l'entraînement.
 8. **Docker** : image qui contient l'API, ses dépendances aux versions exactes et le modèle.
+9. **Kubernetes** : déploiement de l'image en 2 réplicas avec contrôles de santé.
+10. **CI** : tests lancés automatiquement par GitHub Actions à chaque Pull Request.
 
-Outils : DVC, MLflow, FLAML, SHAP, FastAPI, Docker, GitHub (une branche par tâche, Pull Request relue par un collègue avant fusion dans `main`).
+Les étapes 1 à 4 forment le pipeline DVC (`dvc.yaml`) : `dvc repro` ne rejoue que ce qui a changé (données, code ou paramètres).
+
+Outils : DVC, MLflow, FLAML, SHAP, FastAPI, Docker, Kubernetes, GitHub Actions, GitHub (une branche par tâche, Pull Request relue par un collègue avant fusion dans `main`).
 
 Expériences non retenues, documentées : le débit de Talaint en amont ([docs/experiences.md](docs/experiences.md)) et l'AutoML ([docs/automl.md](docs/automl.md)).
+
+## Structure du dépôt
+
+```
+src/                  code : ingestion, variables, baseline, entraînement, registre, SHAP, API
+tests/                tests (variables sans fuite du futur, API)
+docs/                 Model Card, notes sur les données, expériences, AutoML
+reports/              figures SHAP et métriques JSON suivies par DVC
+k8s/                  manifestes Kubernetes (Deployment, Service)
+scripts/              script d'appel de l'API
+.github/workflows/    intégration continue
+dvc.yaml, params.yaml pipeline DVC et paramètres
+Dockerfile            image de l'API (dépendances : requirements-api.txt)
+```
 
 ## Reproduire le projet
 
@@ -46,10 +66,9 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m src.download          # télécharge les données brutes
-dvc repro                       # ingestion puis variables
-python -m src.baseline          # baseline sur 4 plis
-python -m src.train             # entraînement, suivi MLflow, quality gate
-python -m src.register          # modèle final dans le registre
+dvc repro                       # ingestion, variables, baseline, entraînement (quality gate)
+dvc metrics show                # PR-AUC de la baseline et du modèle
+python -m src.register          # enregistre le modèle final dans le registre MLflow
 python -m src.explain           # SHAP
 python -m pytest -v             # tests
 mlflow ui --backend-store-uri sqlite:///mlflow.db
@@ -85,11 +104,29 @@ docker run --rm -p 127.0.0.1:8000:8000 soussflow-api:1.0
 python scripts\appel_api.py
 ```
 
+## Kubernetes
+
+Testé sur le cluster local de Docker Desktop (kubeadm). L'image est construite en local : `imagePullPolicy: IfNotPresent`.
+
+```powershell
+kubectl apply -f k8s/
+kubectl rollout status deployment/soussflow-api
+kubectl port-forward service/soussflow-api 8000:8000
+python scripts\appel_api.py
+```
+
+- `k8s/deployment.yaml` : 2 réplicas ; contrôle de disponibilité et contrôle de vie sur `/health` (un pod ne reçoit du trafic que lorsque le modèle est chargé, et un conteneur qui ne répond plus est redémarré) ; ressources demandées et limite mémoire.
+- `k8s/service.yaml` : Service interne qui répartit les requêtes entre les pods. L'API n'est pas exposée hors du cluster.
+
+## Intégration continue
+
+GitHub Actions (`.github/workflows/ci.yml`) lance `python -m pytest` à chaque Pull Request et à chaque fusion dans `main`, sur une machine Linux neuve avec Python 3.13 et les versions de `requirements-api.txt` (les mêmes que dans l'image Docker). La branche `main` est protégée : une PR doit être approuvée par un relecteur avant fusion.
+
 ## Limites
 
 - Environ 80 % des jours ont un débit nul, et les crues sont très inégales selon les années (88 jours en 1988-89, 0 à 7 par an depuis 2012) : le comportement du bassin change, ce qui fragilise un modèle entraîné sur le passé.
 - Le test final ne compte que 13 jours de crue : les résultats sont à lire avec prudence.
-- Les données et le registre MLflow sont locaux pour l'instant (pas encore de stockage distant DVC).
+- Les données et le registre MLflow sont locaux (pas de stockage distant DVC). Le modèle n'est pas versionné dans Git : la CI ignore donc les 2 tests de comportement de l'API et ne construit pas l'image Docker.
 - Un modèle explicable n'est pas un modèle causal : les valeurs SHAP décrivent le comportement du modèle, pas des relations de cause à effet.
 
 ## Licence des données

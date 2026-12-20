@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5c3.6 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 10.1 8.4 6.7 12 2.5Z' fill='%23257de0'/%3E%3C/svg%3E">
+<title>SoussFlow · Prévision de crue à Aït Melloul</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --wash: rgba(11, 11, 11, 0.05);
+  --glass: rgba(249, 249, 249, 0.72);
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --flow: #257de0;
+  --rain: #00b894;
+  --accent: #1b64be;
+  --accent-hover: #1757ac;
+  --track: #cce3fd;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --critical: #dc3c3d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.05);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --wash: rgba(255, 255, 255, 0.07);
+    --glass: rgba(11, 11, 11, 0.66);
+    --glass-edge: rgba(255, 255, 255, 0.08);
+    --flow: #338ced;
+    --rain: #00a888;
+    --track: #0e3d7e;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --wash: rgba(255, 255, 255, 0.07);
+  --glass: rgba(11, 11, 11, 0.66);
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --flow: #338ced;
+  --rain: #00a888;
+  --track: #0e3d7e;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--accent); }
+:root[data-theme="dark"] a { color: var(--flow); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) a { color: var(--flow); } }
+:focus-visible { outline: 2px solid var(--flow); outline-offset: 3px; border-radius: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Barre du haut : matière translucide ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+.top-in {
+  max-width: 1080px; margin: 0 auto; height: 56px;
+  padding: 0 clamp(16px, 4vw, 32px);
+  display: flex; align-items: center; gap: 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; }
+.brand svg { width: 22px; height: 22px; }
+.spacer { flex: 1; }
+.status {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.8125rem; color: var(--ink-2);
+  padding: 6px 12px; border-radius: 999px; background: var(--wash);
+  border: 0;
+}
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); display: block; }
+.status.ok i { background: var(--good); }
+.status.off i { background: var(--critical); }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--wash);
+  display: grid; place-items: center; transition: transform 100ms ease-out, background 200ms;
+}
+.icon-btn:active { transform: scale(0.94); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* ---------- Mise en page ---------- */
+main { max-width: 1080px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px) 56px; }
+.hero { padding: clamp(32px, 7vw, 72px) 0 clamp(20px, 4vw, 36px); }
+h1 {
+  margin: 0 0 14px;
+  font-size: clamp(2.1rem, 5.6vw, 3.75rem);
+  line-height: 1.04; letter-spacing: -0.035em; font-weight: 650;
+  max-width: 20ch; text-wrap: balance;
+}
+.lede { margin: 0; max-width: 56ch; color: var(--ink-2); font-size: clamp(1rem, 2vw, 1.1875rem); line-height: 1.45; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 22px; padding: clamp(18px, 3vw, 28px); box-shadow: var(--shadow);
+}
+.eyebrow { margin: 0 0 4px; color: var(--ink-2); font-size: 0.875rem; letter-spacing: 0.005em; }
+h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.stack > * + * { margin-top: 20px; }
+
+/* ---------- Ruban du temps ---------- */
+.picker-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.picker-head .grow { flex: 1; min-width: 220px; }
+#dateTitle { font-size: clamp(1.4rem, 3.4vw, 1.9rem); font-weight: 620; letter-spacing: -0.025em; line-height: 1.15; }
+.step { display: flex; gap: 8px; }
+.round {
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--surface); display: grid; place-items: center;
+  transition: transform 100ms ease-out, background 200ms;
+}
+.round:hover { background: var(--wash); }
+.round:active { transform: scale(0.94); }
+.round svg { width: 18px; height: 18px; }
+.ribbon {
+  position: relative; margin-top: 16px; touch-action: pan-y; cursor: ew-resize;
+  border-radius: 14px; user-select: none; -webkit-user-select: none;
+}
+.ribbon svg { display: block; width: 100%; height: 104px; overflow: visible; }
+.ribbon-cap { margin: 6px 0 0; color: var(--ink-2); font-size: 0.8125rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip {
+  border: 1px solid var(--border); background: var(--surface); border-radius: 999px;
+  padding: 9px 16px; font-size: 0.9375rem; font-weight: 500;
+  transition: transform 100ms ease-out, background 200ms;
+}
+.chip:hover { background: var(--wash); }
+.chip:active { transform: scale(0.97); }
+.chip[disabled] { opacity: 0.4; cursor: default; }
+.chip b { font-weight: 600; color: var(--ink-2); margin-left: 6px; }
+
+/* ---------- Résultats ---------- */
+.results { display: grid; gap: 20px; margin-top: 20px; grid-template-columns: 1fr; }
+@media (min-width: 920px) { .results { grid-template-columns: minmax(300px, 380px) 1fr; } }
+.hero-num {
+  font-size: clamp(3.75rem, 9vw, 5.75rem); line-height: 1; font-weight: 600;
+  letter-spacing: -0.05em; margin: 14px 0 22px; white-space: nowrap;
+  transition: opacity 200ms;
+}
+.pending .hero-num, .pending .meter { opacity: 0.45; }
+.meter-wrap { position: relative; padding-top: 22px; }
+.meter { position: relative; height: 10px; border-radius: 999px; background: var(--track); transition: opacity 200ms; }
+.meter-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--flow); }
+.is-alert .meter-fill { background: var(--critical); }
+.tick { position: absolute; left: 10%; top: 19px; width: 2px; height: 14px; background: var(--ink-2); border-radius: 1px; transform: translateX(-1px); }
+.tick-label { position: absolute; left: 10%; top: 0; transform: translateX(-1px); font-size: 0.75rem; color: var(--ink-2); white-space: nowrap; }
+.scale { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.75rem; color: var(--ink-2); }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 22px;
+  padding: 9px 16px 9px 11px; border-radius: 999px; font-weight: 600; font-size: 0.9375rem;
+  background: var(--wash);
+}
+.pill svg { width: 20px; height: 20px; flex: none; }
+.pill.alert { background: color-mix(in srgb, var(--critical) 13%, var(--surface)); }
+.pill.alert svg { color: var(--critical); }
+.pill.calm { background: color-mix(in srgb, var(--good) 13%, var(--surface)); }
+.pill.calm svg { color: var(--good); }
+.pill.none svg { color: var(--ink-2); }
+.note { margin: 14px 0 0; color: var(--ink-2); font-size: 0.875rem; line-height: 1.45; }
+.note code { font: 0.8125rem ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--wash); padding: 2px 6px; border-radius: 6px; }
+
+.chart-wrap { position: relative; margin-top: 12px; }
+#chart { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+#chart text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
+#chart .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+#chart .val { fill: var(--ink); font-weight: 600; }
+#chart .grid { stroke: var(--grid); stroke-width: 1; }
+#chart .axis { stroke: var(--axis); stroke-width: 1; }
+#chart .flow-line { fill: none; stroke: var(--flow); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#chart .flow-area { fill: var(--flow); fill-opacity: 0.10; stroke: none; }
+#chart .rain-bar { fill: var(--rain); }
+#chart .ref { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+#chart .dot { fill: var(--flow); stroke: var(--surface); stroke-width: 2; }
+#chart .tomorrow { fill: var(--ink); fill-opacity: 0.04; }
+#chart .cross { stroke: var(--ink-2); stroke-width: 1; }
+.tip {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 150px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  font-size: 0.8125rem; opacity: 0; transition: opacity 120ms;
+}
+.tip.on { opacity: 1; }
+.tip .d { color: var(--ink-2); margin-bottom: 6px; }
+.tip .r { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.tip .k { width: 12px; height: 0; border-top: 3px solid; border-radius: 2px; flex: none; }
+.tip .v { font-weight: 650; font-size: 0.9375rem; color: var(--ink); }
+.tip .n { color: var(--ink-2); }
+.chart-foot { margin-top: 4px; }
+details.table-view { margin-top: 12px; font-size: 0.875rem; }
+details.table-view summary { cursor: pointer; color: var(--ink-2); padding: 6px 0; }
+.tbl-wrap { max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 6px 12px; text-align: right; font-size: 0.8125rem; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { position: sticky; top: 0; background: var(--surface); color: var(--ink-2); font-weight: 500; }
+td { font-variant-numeric: tabular-nums; }
+
+/* ---------- Révélation ---------- */
+.reveal-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.primary {
+  border: 0; border-radius: 999px; padding: 13px 24px; font-weight: 600; font-size: 1rem;
+  background: var(--accent); color: #fff; transition: transform 100ms ease-out, background 200ms, opacity 200ms;
+}
+.primary:hover { background: var(--accent-hover); }
+.primary:active { transform: scale(0.97); }
+.primary[disabled] { opacity: 0.35; cursor: default; transform: none; }
+.reveal-hint { color: var(--ink-2); font-size: 0.9375rem; }
+.verdict {
+  display: grid; grid-template-rows: 0fr; opacity: 0; transform: translateY(-6px) scale(0.985);
+  transform-origin: 0 0; transition: grid-template-rows 450ms var(--ease), opacity 300ms, transform 450ms var(--ease);
+}
+.verdict.on { grid-template-rows: 1fr; opacity: 1; transform: none; }
+.verdict > div { overflow: hidden; }
+.verdict-in { display: flex; gap: 16px; align-items: flex-start; padding-top: 22px; }
+.verdict-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--wash); }
+.verdict-ic svg { width: 24px; height: 24px; }
+.verdict-ic.good svg { color: var(--good); }
+.verdict-ic.warn svg { color: var(--warn); }
+.verdict-ic.bad svg { color: var(--critical); }
+.verdict h3 { margin: 2px 0 4px; font-size: 1.375rem; font-weight: 620; letter-spacing: -0.02em; line-height: 1.2; }
+.verdict p { margin: 0; color: var(--ink-2); max-width: 60ch; }
+
+/* ---------- Bilan de session ---------- */
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+@media (min-width: 720px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+.tile { background: var(--wash); border-radius: 16px; padding: 14px 16px; }
+.tile .t { font-size: 0.8125rem; color: var(--ink-2); }
+.tile .q { font-size: 1.875rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; }
+.tile.flash { animation: pop 450ms var(--ease); }
+@keyframes pop { 0% { transform: scale(0.96); } 100% { transform: none; } }
+
+footer { margin-top: 28px; color: var(--ink-2); font-size: 0.8125rem; line-height: 1.55; max-width: 74ch; }
+footer p { margin: 0 0 8px; }
+
+/* ---------- Préférences d'accessibilité ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .verdict { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .top { background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --border: rgba(11, 11, 11, 0.45); }
+  :root[data-theme="dark"] { --border: rgba(255, 255, 255, 0.5); }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.6 4.2 6.5 7.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 10.1 8.4 6.7 12 2.5Z" fill="var(--flow)"/><path d="M8.6 14.4c.5 1.9 2 3 3.9 3.1" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/></svg>
+      <span>SoussFlow</span>
+    </div>
+    <span class="spacer"></span>
+    <span class="status" id="apiStatus" role="status"><i></i><span id="apiText">Connexion à l'API…</span></span>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Changer de thème">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Demain, la rivière sortira‑t‑elle de son lit&nbsp;?</h1>
+    <p class="lede">Choisissez un jour entre 2018 et 2024. Le modèle ne voit que le passé&nbsp;: 40 jours de pluie et de débit. Il donne sa prévision, puis vous découvrez ce qui s'est vraiment passé.</p>
+  </section>
+
+  <section class="card" aria-labelledby="pickerTitle">
+    <div class="picker-head">
+      <div class="grow">
+        <p class="eyebrow" id="pickerTitle">Jour d'observation</p>
+        <div id="dateTitle" aria-hidden="true">…</div>
+      </div>
+      <div class="step">
+        <button class="round" id="prevBtn" type="button" aria-label="Jour précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button class="round" id="nextBtn" type="button" aria-label="Jour suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="ribbon" id="ribbon" tabindex="0" role="slider" aria-label="Jour d'observation, de septembre 2018 à août 2024" aria-orientation="horizontal">
+      <svg id="ribbonSvg" aria-hidden="true"></svg>
+    </div>
+    <p class="ribbon-cap">Débit journalier à Aït Melloul de 2018 à 2024 (échelle logarithmique). Les traits sous la courbe marquent les jours où le lendemain dépasse le seuil de crue&nbsp;; les plus longs sont les débuts de crue. La zone teintée est la fenêtre de 40 jours vue par le modèle.</p>
+    <div class="chips" id="chips" role="group" aria-label="Aller à un jour"></div>
+  </section>
+
+  <div class="results" id="results">
+    <section class="card" id="predCard" aria-labelledby="predEyebrow">
+      <p class="eyebrow" id="predEyebrow">Prévision</p>
+      <h2 id="predSub" style="font-size:0.9375rem;font-weight:400;color:var(--ink-2);letter-spacing:0">&nbsp;</h2>
+      <div class="hero-num" id="heroNum" aria-hidden="true">–</div>
+      <div class="meter-wrap" role="meter" id="meterWrap" aria-label="Probabilité de crue demain" aria-valuemin="0" aria-valuemax="100">
+        <span class="tick-label" id="tickLabel">Seuil d'alerte 10 %</span>
+        <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+        <span class="tick" id="tick"></span>
+        <div class="scale"><span>0 %</span><span>100 %</span></div>
+      </div>
+      <div class="pill none" id="pill"></div>
+      <p class="note" id="predNote" hidden></p>
+    </section>
+
+    <section class="card" aria-labelledby="chartTitle">
+      <h2 id="chartTitle">Ce que le modèle voit</h2>
+      <p class="eyebrow" style="margin-top:4px">Quarante jours d'observation jusqu'au jour choisi, puis le lendemain à prévoir.</p>
+      <div class="chart-wrap" id="chartWrap">
+        <svg id="chart" tabindex="0" role="img" aria-label="Graphique du débit et de la pluie sur 40 jours"></svg>
+        <div class="tip" id="tip" role="status"></div>
+      </div>
+      <details class="table-view" id="tableView">
+        <summary>Afficher les données du graphique</summary>
+        <div class="tbl-wrap"><table><thead><tr><th>Jour</th><th>Pluie (mm)</th><th>Débit (m³/s)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      </details>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:20px" aria-labelledby="revealTitle">
+    <div class="reveal-row">
+      <div style="flex:1;min-width:220px">
+        <h2 id="revealTitle">Et le lendemain&nbsp;?</h2>
+        <p class="reveal-hint" style="margin:4px 0 0" id="revealHint">Faites votre pronostic, puis découvrez le débit réel.</p>
+      </div>
+      <button class="primary" id="revealBtn" type="button">Révéler le lendemain</button>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"><div><div class="verdict-in" id="verdictIn"></div></div></div>
+    <div class="tiles" id="tiles" aria-label="Bilan de vos essais"></div>
+  </section>
+
+  <footer>
+    <p>Données&nbsp;: Agence du Bassin Hydraulique de Souss-Massa (ABHSMD), publiées sur data.gov.ma, licence ODbL. La «&nbsp;crue&nbsp;» est une définition propre au projet&nbsp;: le débit du lendemain dépasse le percentile 95 observé pendant l'entraînement.</p>
+    <p>Ce modèle est un candidat&nbsp;: sur 2018-2024 il égale la règle de persistance sans la dépasser (voir la Model Card du dépôt). Cette page sert à comprendre ses réussites et ses échecs, pas à prendre une décision réelle. <a href="/docs">Documentation de l'API</a></p>
+  </footer>
+</main>
+
+<div class="sr-only" id="live" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+const API = location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+const WINDOW = 40;
+const DAY = 864e5;
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (s) => document.querySelector(s);
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nfQ = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+const nfAx = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const dFull = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dLong = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dShort = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function el(ns, tag, attrs, parent) {
+  const e = ns ? document.createElementNS(NS, tag) : document.createElement(tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const svgEl = (tag, attrs, parent) => el(true, tag, attrs, parent);
+
+/* ---------- Ressort : part de la valeur actuelle, garde la vitesse, interruptible ---------- */
+class Spring {
+  constructor(value, { response = 0.4, damping = 1, eps = 1e-4, onUpdate = () => {} } = {}) {
+    this.x = value; this.v = 0; this.target = value; this.raf = 0; this.last = 0;
+    this.k = Math.pow((2 * Math.PI) / response, 2);
+    this.c = (4 * Math.PI * damping) / response;
+    this.eps = eps; this.onUpdate = onUpdate;
+  }
+  to(target, instant = false) {
+    this.target = target;
+    if (instant || reduceMotion()) {
+      cancelAnimationFrame(this.raf); this.raf = 0;
+      this.x = target; this.v = 0; this.onUpdate(this.x); return;
+    }
+    if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame((t) => this.tick(t)); }
+  }
+  tick(t) {
+    const dt = Math.min((t - this.last) / 1000, 1 / 20); this.last = t;
+    const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const a = -this.k * (this.x - this.target) - this.c * this.v;
+      this.v += a * h; this.x += this.v * h;
+    }
+    if (Math.abs(this.x - this.target) < this.eps && Math.abs(this.v) < this.eps * 10) {
+      this.x = this.target; this.v = 0; this.raf = 0; this.onUpdate(this.x); return;
+    }
+    this.onUpdate(this.x);
+    this.raf = requestAnimationFrame((t2) => this.tick(t2));
+  }
+}
+
+/* ---------- État ---------- */
+const S = {
+  data: null, t0: 0, n: 0, lo: 0, hi: 0, seuil: null, seuilDecision: 0.1,
+  idx: 0, pred: null, revealed: false,
+  onset: [], flood: [], calm: [],
+  tally: { tp: 0, fp: 0, fn: 0, tn: 0 }, counted: new Set(),
+  hover: null, apiOk: false,
+};
+const dateOf = (i) => new Date(S.t0 + i * DAY);
+const flowAt = (i) => S.data.debit[i];
+const rainAt = (i) => S.data.pluie[i];
+
+const probSpring = new Spring(0, { response: 0.5, eps: 1e-5, onUpdate: paintProb });
+const revealSpring = new Spring(0, { response: 0.7, eps: 1e-3, onUpdate: () => { drawChart(); } });
+const yMaxSpring = new Spring(10, { response: 0.45, eps: 1e-3, onUpdate: () => { drawChart(); } });
+
+/* ---------- Icônes ---------- */
+const ICON = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.4 2.9 2.9 5.5-6"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/></svg>',
+  cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+};
+
+/* ---------- Thème ---------- */
+const root = document.documentElement;
+try { const saved = localStorage.getItem('soussflow-theme'); if (saved) root.dataset.theme = saved; } catch (e) {}
+$('#themeBtn').addEventListener('click', () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('soussflow-theme', root.dataset.theme); } catch (e) {}
+});
+
+/* ---------- Prévision (API) ---------- */
+const cache = new Map();
+let ctrl = null, timer = 0, seq = 0;
+
+function payload(i) {
+  const jours = [];
+  for (let k = i - WINDOW + 1; k <= i; k++) {
+    jours.push({ date: dateOf(k).toISOString().slice(0, 10), pluie_tachfine: rainAt(k), debit_ait_melloul: flowAt(k) });
+  }
+  return { jours };
+}
+function requestPrediction() {
+  const i = S.idx;
+  clearTimeout(timer);
+  if (cache.has(i)) { applyPred(i, cache.get(i)); return; }
+  if (!S.apiOk) { applyPred(i, { ok: false, offline: true }); return; }
+  $('#predCard').classList.add('pending');
+  timer = setTimeout(() => doFetch(i), 70);
+}
+async function doFetch(i) {
+  if (ctrl) ctrl.abort();
+  ctrl = new AbortController();
+  const mine = ++seq;
+  try {
+    const res = await fetch(API + '/predict', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload(i)), signal: ctrl.signal,
+    });
+    const body = await res.json().catch(() => ({}));
+    const out = res.ok
+      ? { ok: true, p: body.probabilite_crue, alerte: body.alerte, seuilDecision: body.seuil_decision }
+      : { ok: false, detail: typeof body.detail === 'string' ? body.detail : 'Requête refusée par l\u2019API.' };
+    cache.set(i, out);
+    if (mine === seq && i === S.idx) applyPred(i, out);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (i === S.idx) applyPred(i, { ok: false, offline: true });
+    setApi(false);
+  }
+}
+
+function paintProb(x) {
+  const pct = x * 100;
+  $('#heroNum').textContent = (x > 0 && pct < 0.1) ? '< 0,1 %' : nf1.format(pct) + ' %';
+  $('#meterFill').style.width = x > 0 ? 'max(' + clamp(pct, 0, 100) + '%, 8px)' : '0';
+}
+function setPill(kind, text) {
+  const pill = $('#pill');
+  pill.className = 'pill ' + kind;
+  pill.innerHTML = kind === 'alert' ? ICON.alert : kind === 'calm' ? ICON.check : ICON.minus;
+  const t = document.createElement('span'); t.textContent = text; pill.appendChild(t);
+}
+function applyPred(i, out) {
+  S.pred = out;
+  const card = $('#predCard');
+  card.classList.remove('pending');
+  const note = $('#predNote');
+  if (out.ok) {
+    S.seuilDecision = out.seuilDecision ?? S.seuilDecision;
+    probSpring.to(out.p);
+    card.classList.toggle('is-alert', out.alerte);
+    setPill(out.alerte ? 'alert' : 'calm', out.alerte ? 'Alerte crue' : 'Pas d\u2019alerte');
+    note.hidden = false;
+    note.textContent = out.alerte
+      ? 'La probabilité dépasse le seuil d\u2019alerte de ' + Math.round(S.seuilDecision * 100) + ' %.'
+      : 'La probabilité reste sous le seuil d\u2019alerte de ' + Math.round(S.seuilDecision * 100) + ' %.';
+    const w = $('#meterWrap');
+    w.setAttribute('aria-valuenow', (out.p * 100).toFixed(1));
+    $('#live').textContent = 'Prévision pour le ' + dLong.format(dateOf(i + 1)) + ' : ' + nf1.format(out.p * 100) + ' % de probabilité de crue. ' + (out.alerte ? 'Alerte crue.' : 'Pas d\u2019alerte.');
+  } else {
+    probSpring.to(0, true);
+    $('#heroNum').textContent = '–';
+    $('#meterFill').style.width = '0';
+    card.classList.remove('is-alert');
+    setPill('none', out.offline ? 'API injoignable' : 'Pas de prévision');
+    note.hidden = false;
+    if (out.offline) {
+      note.innerHTML = 'Lancez l\u2019API puis rechargez la page&nbsp;: <code>python -m uvicorn src.api:app --port 8000</code>';
+    } else if (flowAt(i) == null) {
+      note.textContent = 'Le débit de ce jour est absent des données : le modèle refuse de prédire sans cette mesure, la plus importante pour lui. Choisissez un autre jour.';
+    } else {
+      note.textContent = out.detail;
+    }
+  }
+  updateRevealUI();
+}
+
+/* ---------- Santé de l'API ---------- */
+function setApi(ok, info) {
+  S.apiOk = ok;
+  const st = $('#apiStatus');
+  st.className = 'status ' + (ok ? 'ok' : 'off');
+  $('#apiText').textContent = ok ? 'API connectée' : 'API injoignable';
+  if (ok && info && info.seuil_crue_m3s != null) st.title = 'Seuil de crue ' + nfQ.format(info.seuil_crue_m3s) + ' m³/s · seuil d\u2019alerte ' + Math.round(info.seuil_decision * 100) + ' %';
+}
+async function loadHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    if (!r.ok) throw new Error(r.status);
+    const h = await r.json();
+    if (typeof h.seuil_crue_m3s === 'number') S.seuil = h.seuil_crue_m3s;
+    if (typeof h.seuil_decision === 'number') S.seuilDecision = h.seuil_decision;
+    setApi(true, { seuil_crue_m3s: S.seuil, seuil_decision: S.seuilDecision });
+    buildLists(); buildChips(); drawRibbon();
+    return true;
+  } catch (e) { setApi(false); return false; }
+}
+function retryHealth() {
+  const iv = setInterval(async () => {
+    if (S.apiOk) { clearInterval(iv); return; }
+    if (await loadHealth()) { clearInterval(iv); cache.clear(); requestPrediction(); renderAll(); }
+  }, 4000);
+}
+
+/* ---------- Listes de jours remarquables ---------- */
+function buildLists() {
+  S.onset = []; S.flood = []; S.calm = [];
+  for (let i = S.lo; i <= S.hi; i++) {
+    const q = flowAt(i), qn = flowAt(i + 1);
+    if (q == null || qn == null) continue;
+    if (S.seuil != null && qn > S.seuil) { S.flood.push(i); if (q <= S.seuil) S.onset.push(i); }
+    else if (q > 0 && q <= S.seuil && qn <= S.seuil) S.calm.push(i);
+  }
+}
+function buildChips() {
+  const box = $('#chips'); box.replaceChildren();
+  const defs = [
+    ['Débuts de crue', S.onset], ['Jours de crue', S.flood], ['Rivière sous le seuil', S.calm], ['Au hasard', null],
+  ];
+  for (const [label, list] of defs) {
+    const b = el(false, 'button', { class: 'chip', type: 'button' }, box);
+    b.append(label);
+    if (list) { const c = document.createElement('b'); c.textContent = list.length; b.appendChild(c); }
+    if (list && !list.length) b.disabled = true;
+    let ptr = list ? Math.floor(Math.random() * list.length) : 0;
+    b.addEventListener('click', () => {
+      if (list) { ptr = (ptr + 1) % list.length; setIdx(list[ptr]); }
+      else setIdx(S.lo + Math.floor(Math.random() * (S.hi - S.lo + 1)));
+    });
+  }
+}
+
+/* ---------- Sélection du jour ---------- */
+function setIdx(i) {
+  i = clamp(Math.round(i), S.lo, S.hi);
+  if (i === S.idx && S.rendered) return;
+  S.idx = i; S.rendered = true;
+  S.revealed = false;
+  revealSpring.to(0, true);
+  renderAll();
+  requestPrediction();
+}
+function renderAll() {
+  const i = S.idx;
+  $('#dateTitle').textContent = cap(dFull.format(dateOf(i)));
+  $('#predEyebrow').textContent = 'Prévision pour le ' + dFull.format(dateOf(i + 1));
+  $('#predSub').textContent = 'Calculée à partir des ' + WINDOW + ' jours qui précèdent, jusqu\u2019au ' + dLong.format(dateOf(i)) + '.';
+  const r = $('#ribbon');
+  r.setAttribute('aria-valuemin', S.lo); r.setAttribute('aria-valuemax', S.hi); r.setAttribute('aria-valuenow', i);
+  r.setAttribute('aria-valuetext', dLong.format(dateOf(i)));
+  updateRibbon();
+  yMaxSpring.to(yTarget());
+  drawChart();
+  updateTable();
+  updateRevealUI();
+}
+
+/* ---------- Ruban du temps ---------- */
+const ribbon = $('#ribbon'), ribbonSvg = $('#ribbonSvg');
+let ribbonW = 0, shade, thumbLine, thumbDot;
+const RB = { H: 104, top: 18, base: 72 };
+const xOfIdx = (i) => ((i - S.lo) / Math.max(1, S.hi - S.lo)) * ribbonW;
+
+function drawRibbon() {
+  if (!S.data) return;
+  ribbonW = ribbon.clientWidth;
+  if (!ribbonW) return;
+  ribbonSvg.setAttribute('viewBox', '0 0 ' + ribbonW + ' ' + RB.H);
+  ribbonSvg.replaceChildren();
+  const n = S.hi - S.lo + 1;
+  let maxQ = 0;
+  for (let i = S.lo; i <= S.hi; i++) { const q = flowAt(i); if (q != null && q > maxQ) maxQ = q; }
+  maxQ = Math.max(maxQ, 1);
+  const plotH = RB.base - RB.top;
+  shade = svgEl('rect', { y: RB.top - 6, height: RB.base - RB.top + 6, rx: 6, fill: 'var(--flow)' }, ribbonSvg);
+  shade.setAttribute('fill-opacity', '0.12');
+  let line = '', area = 'M0,' + RB.base;
+  for (let px = 0; px < ribbonW; px++) {
+    const a = S.lo + Math.floor((px * n) / ribbonW);
+    const b = Math.max(a, S.lo + Math.floor(((px + 1) * n) / ribbonW) - 1);
+    let m = 0;
+    for (let i = a; i <= b; i++) { const q = flowAt(i); if (q != null && q > m) m = q; }
+    const y = RB.base - (Math.log1p(m * 25) / Math.log1p(maxQ * 25)) * plotH;
+    line += (px ? 'L' : 'M') + px + ',' + y.toFixed(1);
+    area += 'L' + px + ',' + y.toFixed(1);
+  }
+  area += 'L' + (ribbonW - 1) + ',' + RB.base + 'Z';
+  svgEl('path', { d: area, fill: 'var(--flow)', 'fill-opacity': 0.10 }, ribbonSvg);
+  svgEl('path', { d: line, fill: 'none', stroke: 'var(--flow)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, ribbonSvg);
+  svgEl('line', { x1: 0, x2: ribbonW, y1: RB.base + 0.5, y2: RB.base + 0.5, stroke: 'var(--axis)', 'stroke-width': 1 }, ribbonSvg);
+  const onset = new Set(S.onset);
+  for (const i of S.flood) {
+    const x = xOfIdx(i);
+    svgEl('line', { x1: x, x2: x, y1: RB.base + 5, y2: RB.base + (onset.has(i) ? 15 : 10), stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, ribbonSvg);
+  }
+  const first = dateOf(S.lo);
+  for (let y = first.getUTCFullYear(); y <= dateOf(S.hi).getUTCFullYear(); y++) {
+    const i = Math.round((Date.UTC(y, 0, 1) - S.t0) / DAY);
+    const isFirst = y === first.getUTCFullYear();
+    if (!isFirst && (i < S.lo || i > S.hi || xOfIdx(i) < 44)) continue;
+    const t = svgEl('text', { x: isFirst ? 0 : xOfIdx(i), y: RB.H - 2, 'text-anchor': isFirst ? 'start' : 'middle', fill: 'var(--ink-2)', 'font-size': 12 }, ribbonSvg);
+    t.textContent = y;
+  }
+  thumbLine = svgEl('line', { y1: RB.top - 6, y2: RB.base, stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linecap': 'round' }, ribbonSvg);
+  thumbDot = svgEl('circle', { cy: RB.base, r: 8, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 3 }, ribbonSvg);
+  updateRibbon();
+}
+function updateRibbon() {
+  if (!thumbLine || !ribbonW) return;
+  const x = xOfIdx(S.idx);
+  const x0 = Math.max(0, xOfIdx(S.idx - WINDOW + 1));
+  shade.setAttribute('x', x0); shade.setAttribute('width', Math.max(2, x - x0 + 2));
+  thumbLine.setAttribute('x1', x); thumbLine.setAttribute('x2', x);
+  thumbDot.setAttribute('cx', x);
+}
+let dragging = false;
+const idxFromEvent = (e) => {
+  const r = ribbon.getBoundingClientRect();
+  return S.lo + Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * (S.hi - S.lo));
+};
+ribbon.addEventListener('pointerdown', (e) => {
+  ribbon.setPointerCapture(e.pointerId); dragging = true;
+  ribbon.focus({ preventScroll: true });
+  setIdx(idxFromEvent(e)); e.preventDefault();
+});
+ribbon.addEventListener('pointermove', (e) => { if (dragging) setIdx(idxFromEvent(e)); });
+const endDrag = () => { dragging = false; };
+ribbon.addEventListener('pointerup', endDrag);
+ribbon.addEventListener('pointercancel', endDrag);
+ribbon.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -30, PageUp: 30 }[e.key];
+  if (step) { e.preventDefault(); setIdx(S.idx + step); }
+  else if (e.key === 'Home') { e.preventDefault(); setIdx(S.lo); }
+  else if (e.key === 'End') { e.preventDefault(); setIdx(S.hi); }
+});
+function holdStep(btn, dir) {
+  let t1 = 0, t2 = 0;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  btn.addEventListener('pointerdown', () => {
+    setIdx(S.idx + dir);
+    t1 = setTimeout(() => { t2 = setInterval(() => setIdx(S.idx + dir), 70); }, 380);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIdx(S.idx + dir); } });
+}
+holdStep($('#prevBtn'), -1); holdStep($('#nextBtn'), 1);
+
+/* ---------- Graphique : débit puis pluie, même axe des jours ---------- */
+const chart = $('#chart'), chartWrap = $('#chartWrap'), tip = $('#tip');
+const CH = { ml: 48, mr: 14, flowTop: 30, flowH: 176, rainGap: 46, rainH: 64 };
+CH.rainTop = CH.flowTop + CH.flowH + CH.rainGap;
+CH.H = CH.rainTop + CH.rainH + 30;
+
+function niceCeil(m) {
+  const pow = Math.pow(10, Math.floor(Math.log10(m)));
+  for (const f of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * pow >= m) return f * pow;
+  return 10 * pow;
+}
+function niceStep(target) {
+  const pow = Math.pow(10, Math.floor(Math.log10(target)));
+  for (const f of [1, 2, 5, 10, 20, 50]) { const s = f * pow / 10; if (target / s <= 5) return s; }
+  return target / 4;
+}
+function windowStats(i) {
+  let maxQ = 0, maxR = 0;
+  for (let k = i - WINDOW + 1; k <= i; k++) {
+    const q = flowAt(k), r = rainAt(k);
+    if (q != null && q > maxQ) maxQ = q;
+    if (r != null && r > maxR) maxR = r;
+  }
+  return { maxQ, maxR };
+}
+function yTarget() {
+  const { maxQ } = windowStats(S.idx);
+  let m = Math.max((S.seuil ?? 0) * 1.35, maxQ * 1.1, 1);
+  const qn = flowAt(S.idx + 1);
+  if (S.revealed && qn != null) m = Math.max(m, qn * 1.12);
+  return niceCeil(m);
+}
+
+function drawChart() {
+  if (!S.data || S.idx == null) return;
+  const W = Math.max(300, chartWrap.clientWidth);
+  chart.setAttribute('viewBox', '0 0 ' + W + ' ' + CH.H);
+  chart.replaceChildren();
+  const i0 = S.idx;
+  const slots = WINDOW + 1;
+  const slotW = (W - CH.ml - CH.mr) / slots;
+  const xs = (k) => CH.ml + (k + 0.5) * slotW;
+  const ymax = Math.max(0.5, yMaxSpring.x);
+  const yF = (q) => CH.flowTop + CH.flowH - (q / ymax) * CH.flowH;
+  const { maxR } = windowStats(i0);
+  const rmax = niceCeil(Math.max(5, maxR));
+  const yR = (r) => CH.rainTop + CH.rainH - (r / rmax) * CH.rainH;
+  const r = clamp(revealSpring.x, 0, 1.0001);
+  const dayAt = (k) => i0 - WINDOW + 1 + k;
+
+  // Bande « demain »
+  svgEl('rect', { class: 'tomorrow', x: xs(WINDOW) - slotW / 2 + 1, y: CH.flowTop - 18, width: slotW - 2, height: CH.rainTop + CH.rainH - CH.flowTop + 18, rx: 6 }, chart);
+  const tl = svgEl('text', { x: xs(WINDOW), y: CH.flowTop - 24, 'text-anchor': 'end' }, chart);
+  tl.textContent = r > 0.02 ? dShort.format(dateOf(i0 + 1)) : 'Demain\u00a0?';
+
+  // Titres des deux panneaux, avec une clé de couleur
+  const t1 = svgEl('text', { x: CH.ml + 22, y: CH.flowTop - 12 }, chart); t1.textContent = 'Débit à Aït Melloul (m³/s)';
+  svgEl('line', { x1: CH.ml, x2: CH.ml + 16, y1: CH.flowTop - 16, y2: CH.flowTop - 16, stroke: 'var(--flow)', 'stroke-width': 3, 'stroke-linecap': 'round' }, chart);
+  const t2 = svgEl('text', { x: CH.ml + 22, y: CH.rainTop - 14 }, chart); t2.textContent = 'Pluie à Tachfine (mm)';
+  svgEl('line', { x1: CH.ml, x2: CH.ml + 16, y1: CH.rainTop - 18, y2: CH.rainTop - 18, stroke: 'var(--rain)', 'stroke-width': 3, 'stroke-linecap': 'round' }, chart);
+
+  // Grille et axe du débit
+  const step = niceStep(ymax);
+  for (let v = 0; v <= ymax + 1e-9; v += step) {
+    const y = yF(v);
+    svgEl('line', { class: v === 0 ? 'axis' : 'grid', x1: CH.ml, x2: W - CH.mr, y1: y, y2: y }, chart);
+    const t = svgEl('text', { x: CH.ml - 8, y: y + 4, 'text-anchor': 'end' }, chart); t.textContent = nfAx.format(v);
+  }
+  // Grille et axe de la pluie
+  for (const v of [0, rmax]) {
+    const y = yR(v);
+    svgEl('line', { class: v === 0 ? 'axis' : 'grid', x1: CH.ml, x2: W - CH.mr, y1: y, y2: y }, chart);
+    const t = svgEl('text', { x: CH.ml - 8, y: y + 4, 'text-anchor': 'end' }, chart); t.textContent = nfAx.format(v);
+  }
+
+  // Pluie : barres fines, extrémité arrondie de 4 px, base carrée
+  const bw = Math.min(24, Math.max(3, slotW - 3));
+  for (let k = 0; k < WINDOW; k++) {
+    const rv = rainAt(dayAt(k));
+    if (!rv || rv <= 0) continue;
+    const h = Math.max(1.5, (rv / rmax) * CH.rainH), x = xs(k) - bw / 2, y = CH.rainTop + CH.rainH - h;
+    const rr = Math.min(4, bw / 2, h);
+    svgEl('path', { class: 'rain-bar', d: 'M' + x + ',' + (y + h) + 'V' + (y + rr) + 'Q' + x + ',' + y + ' ' + (x + rr) + ',' + y + 'H' + (x + bw - rr) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + rr) + 'V' + (y + h) + 'Z' }, chart);
+  }
+
+  // Seuil de crue : référence en tirets, nommée et chiffrée
+  if (S.seuil != null && S.seuil < ymax) {
+    const y = yF(S.seuil);
+    svgEl('line', { class: 'ref', x1: CH.ml, x2: W - CH.mr, y1: y, y2: y }, chart);
+    const t = svgEl('text', { class: 'halo', x: CH.ml + 6, y: y - 7 }, chart);
+    t.textContent = 'Seuil de crue ' + nfQ.format(S.seuil) + ' m³/s';
+  }
+
+  // Débit : ligne 2 px + aplat à 10 %, coupée aux données manquantes
+  let seg = [], segs = [];
+  for (let k = 0; k < WINDOW; k++) {
+    const q = flowAt(dayAt(k));
+    if (q == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([xs(k), yF(q)]);
+  }
+  if (seg.length) segs.push(seg);
+  const base = CH.flowTop + CH.flowH;
+  for (const s of segs) {
+    if (s.length < 2) continue;
+    const line = s.map((p, j) => (j ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+    svgEl('path', { class: 'flow-area', d: line + 'L' + s[s.length - 1][0] + ',' + base + 'L' + s[0][0] + ',' + base + 'Z' }, chart);
+    svgEl('path', { class: 'flow-line', d: line }, chart);
+  }
+
+  // Lendemain révélé : le trait se prolonge vers la droite
+  const qLast = flowAt(i0), qNext = flowAt(i0 + 1);
+  const pLast = qLast != null ? [xs(WINDOW - 1), yF(qLast)] : null;
+  if (r > 0.001 && qNext != null && pLast) {
+    const target = [xs(WINDOW), yF(qNext)];
+    const e = [pLast[0] + (target[0] - pLast[0]) * Math.min(r, 1), pLast[1] + (target[1] - pLast[1]) * Math.min(r, 1)];
+    svgEl('path', { class: 'flow-line', d: 'M' + pLast[0] + ',' + pLast[1] + 'L' + e[0] + ',' + e[1] }, chart);
+    svgEl('circle', { class: 'dot', cx: e[0], cy: e[1], r: 5 }, chart);
+    if (r > 0.9) {
+      const lab = svgEl('text', { class: 'halo val', x: e[0] - 9, y: e[1] - 10, 'text-anchor': 'end' }, chart);
+      lab.textContent = nfQ.format(qNext) + ' m³/s';
+    }
+  }
+  if (pLast) {
+    svgEl('circle', { class: 'dot', cx: pLast[0], cy: pLast[1], r: 5 }, chart);
+    if (r <= 0.05) {
+      const lab = svgEl('text', { class: 'halo val', x: pLast[0] - 9, y: pLast[1] - 10, 'text-anchor': 'end' }, chart);
+      lab.textContent = nfQ.format(qLast) + ' m³/s';
+    }
+  }
+
+  // Étiquettes de l'axe des jours
+  for (const k of (W < 520 ? [0, 20, WINDOW - 1] : [0, 10, 20, 30, WINDOW - 1])) {
+    const t = svgEl('text', { x: xs(k), y: CH.rainTop + CH.rainH + 20, 'text-anchor': k === 0 ? 'start' : k === WINDOW - 1 ? 'end' : 'middle' }, chart);
+    t.textContent = dShort.format(dateOf(dayAt(k)));
+    if (k === 0) t.setAttribute('x', xs(k) - slotW / 2);
+    if (k === WINDOW - 1) t.setAttribute('x', xs(k) + slotW / 2);
+  }
+
+  // Couche de survol
+  S.geo = { W, slotW, xs };
+  const hv = svgEl('g', { id: 'hoverG' }, chart);
+  svgEl('rect', { x: CH.ml, y: 0, width: W - CH.ml - CH.mr, height: CH.H, fill: 'transparent', id: 'hit' }, hv);
+  if (S.hover != null) showHover(S.hover, true);
+}
+
+function slotFromEvent(e) {
+  const rc = chart.getBoundingClientRect();
+  const W = S.geo.W, x = ((e.clientX - rc.left) / rc.width) * W;
+  const k = Math.round((x - CH.ml) / S.geo.slotW - 0.5);
+  return clamp(k, 0, WINDOW - 1);
+}
+function showHover(k, keep) {
+  S.hover = k;
+  const { xs, W } = S.geo;
+  const old = chart.querySelector('#cross'); if (old) old.remove();
+  const g = svgEl('g', { id: 'cross' }, chart.querySelector('#hoverG'));
+  const x = xs(k);
+  svgEl('line', { class: 'cross', x1: x, x2: x, y1: CH.flowTop - 6, y2: CH.rainTop + CH.rainH }, g);
+  const day = S.idx - WINDOW + 1 + k, q = flowAt(day), rv = rainAt(day);
+  if (q != null) {
+    const ymax = Math.max(0.5, yMaxSpring.x);
+    svgEl('circle', { class: 'dot', cx: x, cy: CH.flowTop + CH.flowH - (q / ymax) * CH.flowH, r: 5 }, g);
+  }
+  tip.replaceChildren();
+  const d = el(false, 'div', { class: 'd' }, tip); d.textContent = cap(dFull.format(dateOf(day)));
+  for (const [color, val, name] of [['var(--flow)', q == null ? 'absent' : nfQ.format(q) + ' m³/s', 'Débit'], ['var(--rain)', rv == null ? 'absent' : nfQ.format(rv) + ' mm', 'Pluie']]) {
+    const row = el(false, 'div', { class: 'r' }, tip);
+    const key = el(false, 'span', { class: 'k' }, row); key.style.borderColor = color;
+    const v = el(false, 'span', { class: 'v' }, row); v.textContent = val;
+    const n = el(false, 'span', { class: 'n' }, row); n.textContent = name;
+  }
+  const wrapW = chartWrap.clientWidth, px = (x / W) * wrapW;
+  tip.classList.add('on');
+  const tw = tip.offsetWidth;
+  tip.style.left = clamp(px + 14 > wrapW - tw ? px - tw - 14 : px + 14, 0, wrapW - tw) + 'px';
+  tip.style.top = '8px';
+}
+function hideHover() {
+  S.hover = null; tip.classList.remove('on');
+  const old = chart.querySelector('#cross'); if (old) old.remove();
+}
+chart.addEventListener('pointermove', (e) => { if (S.geo) showHover(slotFromEvent(e)); });
+chart.addEventListener('pointerleave', hideHover);
+chart.addEventListener('focus', () => { if (S.geo && S.hover == null) showHover(WINDOW - 1); });
+chart.addEventListener('blur', hideHover);
+chart.addEventListener('keydown', (e) => {
+  if (S.hover == null) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); showHover(clamp(S.hover - 1, 0, WINDOW - 1)); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); showHover(clamp(S.hover + 1, 0, WINDOW - 1)); }
+});
+
+/* ---------- Tableau équivalent ---------- */
+function updateTable() {
+  const det = $('#tableView');
+  if (!det.open) return;
+  const tb = $('#tbody'); tb.replaceChildren();
+  for (let k = S.idx - WINDOW + 1; k <= S.idx; k++) {
+    const tr = el(false, 'tr', null, tb);
+    const cells = [dLong.format(dateOf(k)), rainAt(k) == null ? '–' : nfQ.format(rainAt(k)), flowAt(k) == null ? '–' : nfQ.format(flowAt(k))];
+    for (const c of cells) { const td = el(false, 'td', null, tr); td.textContent = c; }
+  }
+}
+$('#tableView').addEventListener('toggle', updateTable);
+
+/* ---------- Révélation ---------- */
+const VERDICT = {
+  tp: { title: 'Alerte justifiée', icon: 'check', tone: 'good' },
+  fp: { title: 'Fausse alerte', icon: 'alert', tone: 'warn' },
+  fn: { title: 'Crue manquée', icon: 'cross', tone: 'bad' },
+  tn: { title: 'Calme confirmé', icon: 'check', tone: 'good' },
+};
+const TILES = [['tp', 'Alertes justifiées'], ['fp', 'Fausses alertes'], ['fn', 'Crues manquées'], ['tn', 'Calmes confirmés']];
+function updateRevealUI() {
+  const btn = $('#revealBtn'), hint = $('#revealHint');
+  const qn = S.data ? flowAt(S.idx + 1) : null;
+  const ready = S.pred && S.pred.ok && qn != null;
+  btn.disabled = !ready || S.revealed;
+  btn.textContent = S.revealed ? 'Lendemain révélé' : 'Révéler le lendemain';
+  hint.textContent = S.revealed ? 'Choisissez un autre jour pour continuer.'
+    : !S.pred ? 'Chargement de la prévision…'
+    : !S.pred.ok ? 'Pas de prévision pour ce jour : choisissez-en un autre.'
+    : qn == null ? 'Le débit du lendemain est absent des données.'
+    : 'Faites votre pronostic, puis découvrez le débit réel.';
+  $('#verdict').classList.toggle('on', S.revealed);
+}
+function reveal() {
+  if (!S.pred || !S.pred.ok || S.revealed) return;
+  const i = S.idx, q = flowAt(i), qn = flowAt(i + 1);
+  if (qn == null) return;
+  S.revealed = true;
+  const truth = qn > S.seuil;
+  const key = S.pred.alerte ? (truth ? 'tp' : 'fp') : (truth ? 'fn' : 'tn');
+  const v = VERDICT[key];
+  const debut = q != null && q <= S.seuil;
+  const text = {
+    tp: 'Le débit réel est de ' + nfQ.format(qn) + ' m³/s, au-dessus du seuil de crue (' + nfQ.format(S.seuil) + ' m³/s). Le modèle a vu venir la crue.',
+    fp: 'Le débit réel reste à ' + nfQ.format(qn) + ' m³/s, sous le seuil de crue. Avec un seuil d\u2019alerte à ' + Math.round(S.seuilDecision * 100) + ' %, le modèle préfère accepter des fausses alertes plutôt que de manquer des crues.',
+    fn: 'Le débit réel monte à ' + nfQ.format(qn) + ' m³/s, au-dessus du seuil de crue, sans alerte du modèle.' + (debut ? ' C\u2019est un début de crue : le débit du jour est encore bas, ce qui rend ces cas difficiles à prévoir.' : ''),
+    tn: 'Le débit réel reste à ' + nfQ.format(qn) + ' m³/s, sous le seuil de crue. Le modèle n\u2019avait pas donné l\u2019alerte, à raison.',
+  }[key];
+  const box = $('#verdictIn'); box.replaceChildren();
+  const ic = el(false, 'div', { class: 'verdict-ic ' + v.tone }, box); ic.innerHTML = ICON[v.icon];
+  const body = el(false, 'div', null, box);
+  const h = el(false, 'h3', null, body); h.textContent = v.title;
+  const p = el(false, 'p', null, body); p.textContent = text;
+  if (!S.counted.has(i)) { S.counted.add(i); S.tally[key]++; paintTiles(key); }
+  yMaxSpring.to(yTarget());
+  revealSpring.to(1);
+  updateRevealUI();
+  $('#live').textContent = v.title + '. ' + text;
+}
+function paintTiles(flashKey) {
+  const box = $('#tiles'); box.replaceChildren();
+  for (const [k, label] of TILES) {
+    const t = el(false, 'div', { class: 'tile' + (k === flashKey ? ' flash' : '') }, box);
+    const a = el(false, 'div', { class: 't' }, t); a.textContent = label;
+    const b = el(false, 'div', { class: 'q' }, t); b.textContent = S.tally[k];
+  }
+}
+$('#revealBtn').addEventListener('click', reveal);
+
+/* ---------- Démarrage ---------- */
+let resizeRaf = 0;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => { if (!S.data) return; drawRibbon(); drawChart(); });
+}).observe(document.body);
+
+async function init() {
+  try {
+    const res = await fetch('data.json');
+    if (!res.ok) throw new Error(res.status);
+    S.data = await res.json();
+  } catch (e) {
+    $('#dateTitle').textContent = 'Données introuvables';
+    $('#predNote').hidden = false;
+    $('#predNote').innerHTML = 'Le fichier <code>app/demo/data.json</code> est absent. Générez-le avec <code>python scripts/build_demo_data.py</code>.';
+    return;
+  }
+  const [y, m, d] = S.data.debut.split('-').map(Number);
+  S.t0 = Date.UTC(y, m - 1, d);
+  S.n = S.data.debit.length;
+  S.lo = Math.round((Date.UTC(2018, 8, 1) - S.t0) / DAY);
+  S.hi = S.n - 2;
+  S.idx = S.lo; S.rendered = false;
+  if (typeof S.data.seuil_crue === 'number') S.seuil = S.data.seuil_crue;
+  if (typeof S.data.seuil_decision === 'number') S.seuilDecision = S.data.seuil_decision;
+  paintTiles();
+  const ok = await loadHealth();
+  if (!ok) retryHealth();
+  buildLists(); buildChips(); drawRibbon();
+  let start = S.onset.length ? S.onset[0] : Math.round((S.lo + S.hi) / 2);
+  S.idx = -1; setIdx(start);
+  yMaxSpring.to(yTarget(), true);
+  drawChart();
+}
+init();
+})();
+</script>
+</body>
+</html>
